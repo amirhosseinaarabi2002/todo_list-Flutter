@@ -58,13 +58,15 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(),
     );
   }
 }
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  HomeScreen({super.key});
+  final TextEditingController controller = TextEditingController();
+  final ValueNotifier<String> searchKeywordNotifier = ValueNotifier("");
 
   @override
   Widget build(BuildContext context) {
@@ -134,12 +136,18 @@ class HomeScreen extends StatelessWidget {
                       ),
 
                       child: TextField(
+                        onChanged: (value) {
+                          searchKeywordNotifier.value = controller.text;
+                        },
+                        controller: controller,
                         decoration: InputDecoration(
                           prefixIcon: Icon(
                             CupertinoIcons.search,
                             color: Color(0xffAFBED0),
                           ),
-                          label: Text("Search tasks..."),
+
+                          hintText: "Search tasks...",
+                          hintStyle: TextStyle(color: secondaryTextColor),
                         ),
                       ),
                     ),
@@ -148,64 +156,84 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ValueListenableBuilder<Box<TaskEntity>>(
-                valueListenable: box.listenable(),
-                builder: (context, box, child) {
-                  if (box.isNotEmpty) {
-                    return ListView.builder(
-                      padding: EdgeInsets.fromLTRB(16, 16, 16, 100),
-                      itemCount: box.values.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+              child: ValueListenableBuilder<String>(
+                valueListenable: searchKeywordNotifier,
+                builder: (context, value, child) {
+                  return ValueListenableBuilder<Box<TaskEntity>>(
+                    valueListenable: box.listenable(),
+                    builder: (context, box, child) {
+                      final List<TaskEntity> items;
+                      if (controller.text.isEmpty) {
+                        items = box.values.toList();
+                      } else {
+                        items = box.values
+                            .where(
+                              (task) => task.name.contains(controller.text),
+                            )
+                            .toList();
+                      }
+                      if (items.isNotEmpty) {
+                        return ListView.builder(
+                          padding: EdgeInsets.fromLTRB(16, 16, 16, 100),
+                          itemCount: items.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    "Today",
-                                    style: themeData.textTheme.headlineSmall!
-                                        .apply(fontSizeFactor: 0.9),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "Today",
+                                        style: themeData
+                                            .textTheme
+                                            .headlineSmall!
+                                            .apply(fontSizeFactor: 0.9),
+                                      ),
+                                      SizedBox(height: 4),
+                                      Container(
+                                        height: 3,
+                                        width: 70,
+                                        decoration: BoxDecoration(
+                                          color: themeData.colorScheme.primary,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  SizedBox(height: 4),
-                                  Container(
-                                    height: 3,
-                                    width: 70,
-                                    decoration: BoxDecoration(
-                                      color: themeData.colorScheme.primary,
-                                      borderRadius: BorderRadius.circular(4),
+                                  MaterialButton(
+                                    elevation: 0,
+                                    color: Color(0xffEAEFF5),
+                                    textColor: secondaryTextColor,
+                                    onPressed: () {
+                                      box.clear();
+                                    },
+                                    child: Row(
+                                      children: [
+                                        Text("Delete All"),
+                                        SizedBox(width: 4),
+                                        Icon(CupertinoIcons.trash, size: 18),
+                                      ],
                                     ),
                                   ),
                                 ],
-                              ),
-                              MaterialButton(
-                                elevation: 0,
-                                color: Color(0xffEAEFF5),
-                                textColor: secondaryTextColor,
-                                onPressed: () {
-                                  box.clear();
-                                },
-                                child: Row(
-                                  children: [
-                                    Text("Delete All"),
-                                    SizedBox(width: 4),
-                                    Icon(CupertinoIcons.trash, size: 18),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        } else {
-                          final TaskEntity task = box.values
-                              .toList()[index - 1];
-                          return TaskItem(task: task);
-                        }
-                      },
-                    );
-                  } else {
-                    return EmptyState();
-                  }
+                              );
+                            } else {
+                              final TaskEntity task = items[index - 1];
+                              return TaskItem(task: task);
+                            }
+                          },
+                        );
+                      } else {
+                        return EmptyState();
+                      }
+                    },
+                  );
                 },
               ),
             ),
@@ -273,7 +301,7 @@ class _TaskItemState extends State<TaskItem> {
       onLongPress: () {
         widget.task.delete();
       },
-      
+
       child: Container(
         padding: EdgeInsets.only(left: 16),
         height: height,
