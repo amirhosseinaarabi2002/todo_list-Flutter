@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:todo_list/data.dart';
+import 'package:provider/provider.dart';
+import 'package:todo_list/data/data.dart';
+import 'package:todo_list/data/repo/repository.dart';
 import 'package:todo_list/main.dart';
 
 class EditTaskScreen extends StatefulWidget {
@@ -13,7 +15,9 @@ class EditTaskScreen extends StatefulWidget {
 }
 
 class _EditTaskScreenState extends State<EditTaskScreen> {
-  late final TextEditingController _controller = TextEditingController(text: widget.task.name);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.task.name,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -28,17 +32,15 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          
           widget.task.name = _controller.text;
           widget.task.priority = widget.task.priority;
           widget.task.isCompleted = false;
-          if (widget.task.isInBox) {
-            widget.task.save();
-          } else {
-            final Box<TaskEntity> box = Hive.box(taskBoxName);
-            box.add(widget.task);
-          }
 
+          final repository = Provider.of<Repository<TaskEntity>>(
+            context,
+            listen: false,
+          );
+          repository.createOrUpdate(widget.task);
           Navigator.of(context).pop();
         },
         label: Row(
