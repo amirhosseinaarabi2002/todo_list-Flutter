@@ -6,7 +6,7 @@ class Repository<T> extends ChangeNotifier implements DataSource {
 
   Repository(this.localDataSource);
   @override
-  Future<dynamic> createOrUpdate(data) async {
+  Future<T> createOrUpdate(data) async {
     final T result = await localDataSource.createOrUpdate(data);
     notifyListeners();
     return result;
@@ -31,12 +31,12 @@ class Repository<T> extends ChangeNotifier implements DataSource {
   }
 
   @override
-  Future<dynamic> findById(id) {
+  Future<T> findById(id) {
     return localDataSource.findById(id);
   }
 
   @override
-  Future<List<dynamic>> getAll({String searchKeyword = ''}) {
+  Future<List<T>> getAll({String searchKeyword = ''}) {
     return localDataSource.getAll(searchKeyword: searchKeyword);
   }
 }

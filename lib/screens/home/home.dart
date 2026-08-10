@@ -1,16 +1,19 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:todo_list/data/data.dart';
 import 'package:todo_list/data/repo/repository.dart';
 import 'package:todo_list/main.dart';
+import 'package:todo_list/screens/edit/cubit/edit_task_cubit.dart';
 import 'package:todo_list/screens/edit/edit.dart';
+import 'package:todo_list/screens/home/bloc/task_list_bloc.dart';
 import 'package:todo_list/widgets.dart';
 
 class HomeScreen extends StatelessWidget {
   HomeScreen({super.key});
   final TextEditingController controller = TextEditingController();
-  final ValueNotifier<String> searchKeywordNotifier = ValueNotifier("");
+  // final ValueNotifier<String> searchKeywordNotifier = ValueNotifier("");
 
   @override
   Widget build(BuildContext context) {
@@ -22,113 +25,128 @@ class HomeScreen extends StatelessWidget {
         onPressed: () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (context) => EditTaskScreen(task: TaskEntity()),
+              builder: (context) => BlocProvider<EditTaskCubit>(
+                create: (BuildContext context) {
+                  return EditTaskCubit(
+                    TaskEntity(),
+                    context.read<Repository<TaskEntity>>(),
+                  );
+                },
+                child: EditTaskScreen(),
+              ),
             ),
           );
         },
         label: Row(children: [Text("Add New Task"), Icon(CupertinoIcons.add)]),
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              height: 120,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    themeData.colorScheme.primary,
-                    themeData.colorScheme.primaryFixed,
-                  ],
+      body: BlocProvider<TaskListBloc>(
+        create: (context) =>
+            TaskListBloc(context.read<Repository<TaskEntity>>()),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                height: 120,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      themeData.colorScheme.primary,
+                      themeData.colorScheme.primaryFixed,
+                    ],
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "To Do List",
-                          style: themeData.textTheme.headlineSmall!.apply(
-                            color: themeData.colorScheme.onPrimary,
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "To Do List",
+                            style: themeData.textTheme.headlineSmall!.apply(
+                              color: themeData.colorScheme.onPrimary,
+                            ),
                           ),
-                        ),
-                        Icon(
-                          CupertinoIcons.share,
-                          color: themeData.colorScheme.onPrimary,
-                        ),
-                      ],
-                    ),
-
-                    SizedBox(height: 14),
-
-                    Container(
-                      height: 38,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(19),
-                        color: themeData.colorScheme.onPrimary,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 20,
+                          Icon(
+                            CupertinoIcons.share,
+                            color: themeData.colorScheme.onPrimary,
                           ),
                         ],
                       ),
 
-                      child: TextField(
-                        onChanged: (value) {
-                          searchKeywordNotifier.value = controller.text;
-                        },
-                        controller: controller,
-                        decoration: InputDecoration(
-                          prefixIcon: Icon(
-                            CupertinoIcons.search,
-                            color: Color(0xffAFBED0),
-                          ),
+                      SizedBox(height: 14),
 
-                          hintText: "Search tasks...",
-                          hintStyle: TextStyle(color: secondaryTextColor),
+                      Container(
+                        height: 38,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(19),
+                          color: themeData.colorScheme.onPrimary,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 20,
+                            ),
+                          ],
+                        ),
+
+                        child: TextField(
+                          onChanged: (value) {
+                            context.read<TaskListBloc>().add(
+                              TaskListSearch(value),
+                            );
+                          },
+                          controller: controller,
+                          decoration: InputDecoration(
+                            prefixIcon: Icon(
+                              CupertinoIcons.search,
+                              color: Color(0xffAFBED0),
+                            ),
+
+                            hintText: "Search tasks...",
+                            hintStyle: TextStyle(color: secondaryTextColor),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: ValueListenableBuilder<String>(
-                valueListenable: searchKeywordNotifier,
-                builder: (context, value, child) {
-                  return Consumer<Repository<TaskEntity>>(
-                    builder: (BuildContext context, repository, Widget? child) {
-                      return FutureBuilder<List<TaskEntity>>(
-                        future: repository
-                            .getAll(searchKeyword: controller.text)
-                            .then((list) => list.cast<TaskEntity>()),
-                        builder: (context, snapshot) {
-                          if (snapshot.hasData) {
-                            if (snapshot.data!.isNotEmpty) {
+              Expanded(
+                child: Consumer<Repository<TaskEntity>>(
+                  builder:
+                      (
+                        BuildContext context,
+                        Repository<TaskEntity> value,
+                        Widget? child,
+                      ) {
+                        context.read<TaskListBloc>().add(TaskListStarted());
+                        return BlocBuilder<TaskListBloc, TaskListState>(
+                          builder: (context, state) {
+                            if (state is TaskListSuccess) {
                               return TaskList(
-                                items: snapshot.data!,
+                                items: state.items,
                                 themeData: themeData,
                               );
-                            } else {
+                            } else if (state is TaskListEmpty) {
                               return EmptyState();
+                            } else if (state is TaskListLoading ||
+                                state is TaskListInitial) {
+                              return Center(child: CircularProgressIndicator());
+                            } else if (state is TaskListError) {
+                              return Center(child: Text(state.errorMessage));
+                            } else {
+                              throw Exception('state is not valid...');
                             }
-                          } else {
-                            return CircularProgressIndicator();
-                          }
-                        },
-                      );
-                    },
-                  );
-                },
+                          },
+                        );
+                      },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -176,11 +194,7 @@ class TaskList extends StatelessWidget {
                 color: Color(0xffEAEFF5),
                 textColor: secondaryTextColor,
                 onPressed: () {
-                  final taskRepository = Provider.of<Repository<TaskEntity>>(
-                    context,
-                    listen: false,
-                  );
-                  taskRepository.deleteAll();
+                  context.read<TaskListBloc>().add(TaskListDeleteAll());
                 },
                 child: Row(
                   children: [
@@ -235,7 +249,10 @@ class _TaskItemState extends State<TaskItem> {
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (context) => EditTaskScreen(task: widget.task),
+            builder: (context) => BlocProvider<EditTaskCubit>(
+              create: (context) => EditTaskCubit(widget.task, context.read<Repository<TaskEntity>>()),
+              child: EditTaskScreen(),
+            ),
           ),
         );
       },
